@@ -127,7 +127,8 @@ data class AppSettings(
 val AppSettings.mapEmbedGaveUp: Boolean get() = mapEmbedFailCount >= MAP_EMBED_MAX_FAILS
 
 fun defaultShortcuts() = listOf(
-    ShortcutConfig(label = "Radio", isDefault = true, defaultIcon = DefaultShortcutIcon.RADIO),
+    // Built-in action (not an app): black screen for night driving
+    ShortcutConfig(packageName = "openlauncher:screen_off", label = "Screen Off", isDefault = true, defaultIcon = DefaultShortcutIcon.BRIGHTNESS),
     ShortcutConfig(label = "Camera", isDefault = true, defaultIcon = DefaultShortcutIcon.CAMERA),
     ShortcutConfig(label = "Music", isDefault = true, defaultIcon = DefaultShortcutIcon.MUSIC),
     ShortcutConfig(label = "Phone", isDefault = true, defaultIcon = DefaultShortcutIcon.PHONE)

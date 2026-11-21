@@ -240,7 +240,9 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onShortcutClick = { slot ->
                                         val shortcut = settings.shortcuts[slot]
-                                        if (shortcut.packageName.isNotEmpty()) {
+                                        if (shortcut.packageName == ScreenOffActivity.SHORTCUT_ID) {
+                                            startActivity(android.content.Intent(this@MainActivity, ScreenOffActivity::class.java))
+                                        } else if (shortcut.packageName.isNotEmpty()) {
                                             vm.launchApp(shortcut.packageName)
                                         } else {
                                             // Empty slot (e.g. the default 360 Camera button):

@@ -64,6 +64,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Night-drive black screen (dock "Screen Off" button) -->
+        <activity
+            android:name=".ScreenOffActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <!-- Notification listener service for MediaSession / Now Playing -->
         <service
             android:name=".service.MediaListenerService"

@@ -15,7 +15,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      # GitHub's Ubuntu runners ship with the Android SDK (ANDROID_HOME) preinstalled
 
       # The Gradle wrapper jar isn't committed, so install Gradle directly
       # (same version as gradle/wrapper/gradle-wrapper.properties)
