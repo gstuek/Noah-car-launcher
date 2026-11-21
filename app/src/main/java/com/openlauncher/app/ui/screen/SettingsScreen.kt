@@ -31,6 +31,9 @@ import com.openlauncher.app.data.DayNightMode
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.data.GradientDirection
+import com.openlauncher.app.data.MapEmbedMode
+import com.openlauncher.app.data.mapEmbedGaveUp
+import com.openlauncher.app.util.MapPanel
 import com.openlauncher.app.data.UnitSystem
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
@@ -47,6 +50,7 @@ fun SettingsScreen(
     accent: Color,
     onUpdate: (AppSettings.() -> AppSettings) -> Unit,
     onReset: () -> Unit,
+    onChooseMapApp: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -234,6 +238,129 @@ fun SettingsScreen(
                     }
                 }
             )
+        }
+
+        // ── Map Panel (Map + Media home) ─────────────────────────────────────
+        SettingsSection("Map Panel") {
+            SettingsRow(
+                label    = "Map + Media Home",
+                sublabel = if (settings.mapMediaHome) "Media on the left, map on the right" else "Classic widget grid",
+                icon     = Icons.Default.Map
+            ) {
+                Switch(
+                    checked         = settings.mapMediaHome,
+                    onCheckedChange = { on -> onUpdate { copy(mapMediaHome = on) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            if (settings.mapMediaHome) {
+                SettingsDivider()
+                val resolvedMap = remember(settings.mapPackage) {
+                    MapPanel.resolveMapPackage(context, settings.mapPackage)
+                }
+                SettingsButton(
+                    label    = "Map App",
+                    sublabel = when {
+                        resolvedMap == null -> "None found — tap to choose"
+                        settings.mapPackage.isEmpty() -> "Auto: ${MapPanel.appLabel(context, resolvedMap)}"
+                        else -> MapPanel.appLabel(context, resolvedMap)
+                    },
+                    icon     = Icons.Default.Navigation,
+                    accent   = accent,
+                    onClick  = onChooseMapApp
+                )
+
+                SettingsDivider()
+                SettingsRow(
+                    label    = "Map Display Mode",
+                    sublabel = when (settings.mapEmbedMode) {
+                        MapEmbedMode.AUTO     -> "Auto — floating window, else split-screen"
+                        MapEmbedMode.FLOATING -> "Floating window over the map panel"
+                        MapEmbedMode.SPLIT    -> "Android split-screen"
+                        MapEmbedMode.TILE     -> "Tile — tap to open maps full screen"
+                    },
+                    icon     = Icons.Default.Dashboard
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MapEmbedMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.mapEmbedMode == mode,
+                                // Changing mode is a fresh attempt: clear the failure count
+                                onClick  = { onUpdate { copy(mapEmbedMode = mode, mapEmbedFailCount = 0) } },
+                                label    = {
+                                    Text(
+                                        when (mode) {
+                                            MapEmbedMode.AUTO     -> "Auto"
+                                            MapEmbedMode.FLOATING -> "Float"
+                                            MapEmbedMode.SPLIT    -> "Split"
+                                            MapEmbedMode.TILE     -> "Tile"
+                                        },
+                                        fontSize = 9.sp,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = accent,
+                                    selectedLabelColor     = Color.Black
+                                )
+                            )
+                        }
+                    }
+                }
+
+                SettingsDivider()
+                SettingsRow(
+                    label    = "Open Maps Automatically",
+                    sublabel = "When you return to the home screen",
+                    icon     = Icons.Default.Autorenew
+                ) {
+                    Switch(
+                        checked         = settings.mapAutoOpen,
+                        onCheckedChange = { on -> onUpdate { copy(mapAutoOpen = on) } },
+                        colors          = switchColors(accent)
+                    )
+                }
+
+                if (settings.mapEmbedGaveUp) {
+                    SettingsDivider()
+                    SettingsButton(
+                        label    = "Split View Didn't Work",
+                        sublabel = "Maps opened full screen, so tile mode is in use. Tap to try again.",
+                        icon     = Icons.Default.Refresh,
+                        accent   = Color(0xFF993333),
+                        onClick  = { onUpdate { copy(mapEmbedFailCount = 0) } }
+                    )
+                }
+
+                // ── Display Check: facts to screenshot when reporting problems
+                SettingsDivider()
+                var showDiagnostics by remember { mutableStateOf(false) }
+                SettingsButton(
+                    label    = "Display Check",
+                    sublabel = if (showDiagnostics) "Screenshot this and send it to your developer" else "Show what this head unit supports",
+                    icon     = Icons.Default.Info,
+                    accent   = accent,
+                    onClick  = { showDiagnostics = !showDiagnostics }
+                )
+                if (showDiagnostics) {
+                    val info = remember { MapPanel.diagnostics(context) }
+                    val labelC = if (isDayMode) Color(0xFF555555) else Color(0xFF888888)
+                    val valueC = if (isDayMode) Color(0xFF111111) else Color(0xFFDDDDDD)
+                    Column(modifier = Modifier.fillMaxWidth().padding(start = 32.dp, bottom = 10.dp)) {
+                        info.forEach { (k, v) ->
+                            Row(modifier = Modifier.padding(vertical = 2.dp)) {
+                                Text(k, color = labelC, fontSize = 11.sp, modifier = Modifier.width(140.dp))
+                                Text(v, color = valueC, fontSize = 11.sp)
+                            }
+                        }
+                        Row(modifier = Modifier.padding(vertical = 2.dp)) {
+                            Text("Embed failures", color = labelC, fontSize = 11.sp, modifier = Modifier.width(140.dp))
+                            Text(settings.mapEmbedFailCount.toString(), color = valueC, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
         }
 
         // ── Vehicle Name ─────────────────────────────────────────────────────

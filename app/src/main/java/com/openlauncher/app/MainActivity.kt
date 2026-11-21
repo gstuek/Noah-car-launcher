@@ -1,7 +1,12 @@
 package com.openlauncher.app
 
 import android.Manifest
+import android.graphics.Rect
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +28,10 @@ import coil.compose.AsyncImage
 import com.openlauncher.app.data.DayNightMode
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.GradientDirection
+import com.openlauncher.app.data.MAP_EMBED_MAX_FAILS
+import com.openlauncher.app.data.MapEmbedMode
+import com.openlauncher.app.data.mapEmbedGaveUp
+import com.openlauncher.app.util.MapPanel
 import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.components.Sidebar
 import com.openlauncher.app.ui.screen.*
@@ -39,6 +48,73 @@ class MainActivity : ComponentActivity() {
         if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
             vm.startLocationUpdates()
+        }
+    }
+
+    // ── Map panel (Map + Media home) ────────────────────────────────────────
+    private val handler = Handler(Looper.getMainLooper())
+    private var mapBounds: Rect? = null
+    private var lastMapLaunchAt = 0L
+    private var launcherResumed = false
+    // While > now, an onStop means the map app covered the whole screen,
+    // i.e. the floating/split request was ignored by the system
+    private var embedCheckUntil = 0L
+    private val embedSuccessCheck = Runnable {
+        if (embedCheckUntil != 0L) {
+            embedCheckUntil = 0L
+            if (vm.settings.value.mapEmbedFailCount != 0) vm.updateSettings { copy(mapEmbedFailCount = 0) }
+            vm.setMapStatus("")
+        }
+    }
+
+    private fun mapApp(): String? = MapPanel.resolveMapPackage(this, vm.settings.value.mapPackage)
+
+    /**
+     * Tries to show the map app over the right-hand panel.
+     * [auto] = triggered by returning home (respects auto-open and fallback);
+     * otherwise the user tapped the panel.
+     */
+    private fun openMapPanel(auto: Boolean) {
+        val s = vm.settings.value
+        if (!s.mapMediaHome || vm.nav.value != NavDestination.HOME) return
+        val pkg = mapApp()
+        if (pkg == null) {
+            if (!auto) vm.startMapPicker()
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (auto) {
+            if (!launcherResumed || !s.mapAutoOpen || s.mapEmbedGaveUp || s.mapEmbedMode == MapEmbedMode.TILE) return
+            if (now - lastMapLaunchAt < 3_000) return
+        }
+        lastMapLaunchAt = now
+
+        // Once embedding has failed, a tap simply opens maps full screen
+        val mode = if (s.mapEmbedGaveUp) MapEmbedMode.TILE else s.mapEmbedMode
+        when (MapPanel.open(this, pkg, mode, mapBounds)) {
+            MapPanel.Method.FLOATING, MapPanel.Method.SPLIT -> {
+                embedCheckUntil = now + 2_500
+                handler.removeCallbacks(embedSuccessCheck)
+                handler.postDelayed(embedSuccessCheck, 2_600)
+            }
+            MapPanel.Method.NONE -> vm.setMapStatus("Couldn't open the map app — hold to choose another")
+            MapPanel.Method.FULLSCREEN -> {}
+        }
+    }
+
+    private fun onMapEmbedFailed() {
+        embedCheckUntil = 0L
+        handler.removeCallbacks(embedSuccessCheck)
+        val fails = vm.settings.value.mapEmbedFailCount + 1
+        vm.updateSettings { copy(mapEmbedFailCount = fails) }
+        if (fails >= MAP_EMBED_MAX_FAILS) {
+            vm.setMapStatus("Split view isn't supported here — tap to open maps")
+            Toast.makeText(
+                this,
+                "This unit opened maps full screen, so split view isn't supported. " +
+                    "Switched to tile mode (you can retry in Settings → Map Panel).",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -166,6 +242,10 @@ class MainActivity : ComponentActivity() {
                                         val shortcut = settings.shortcuts[slot]
                                         if (shortcut.packageName.isNotEmpty()) {
                                             vm.launchApp(shortcut.packageName)
+                                        } else {
+                                            // Empty slot (e.g. the default 360 Camera button):
+                                            // first tap lets the user pick the app
+                                            vm.startShortcutPicker(slot)
                                         }
                                     },
                                     onShortcutLongPress  = { slot -> vm.startShortcutPicker(slot) },
@@ -188,7 +268,41 @@ class MainActivity : ComponentActivity() {
                                 label    = "pane_transition"
                             ) { destination ->
                                 when (destination) {
-                                    NavDestination.HOME -> HomeScreen(
+                                    NavDestination.HOME -> if (settings.mapMediaHome) {
+                                        val mapStatus by vm.mapStatus.collectAsStateWithLifecycle()
+                                        val mapLabel = remember(settings.mapPackage, apps.size) {
+                                            mapApp()?.let { MapPanel.appLabel(this@MainActivity, it) }
+                                        }
+                                        MapMediaHomeScreen(
+                                            settings            = settings,
+                                            nowPlaying          = nowPlaying,
+                                            isDayMode           = isDayMode,
+                                            mapAppLabel         = mapLabel,
+                                            mapStatus           = mapStatus,
+                                            onPlayPause         = vm::playPause,
+                                            onNext              = vm::skipNext,
+                                            onPrev              = vm::skipPrev,
+                                            onLaunchCarPlay     = { vm.launchApp(settings.carPlayPackage) },
+                                            onLaunchAndroidAuto = { vm.launchApp(settings.androidAutoPackage) },
+                                            onTapNowPlaying     = {
+                                                val pkg = nowPlaying?.controller?.packageName
+                                                if (!pkg.isNullOrEmpty()) vm.launchApp(pkg)
+                                            },
+                                            hardwareRadio         = hardwareRadio,
+                                            onLaunchHardwareRadio = { vm.launchHardwareRadioApp() },
+                                            onStopHardwareRadio   = { vm.stopHardwareRadioApp() },
+                                            onRadioSeekUp         = { vm.radioSeekUp() },
+                                            onRadioSeekDown       = { vm.radioSeekDown() },
+                                            onRadioCycleFm        = { vm.radioCycleFm() },
+                                            onRadioSwitchAm       = { vm.radioSwitchAm() },
+                                            onRadioTune           = { band, freq -> vm.radioTune(band, freq) },
+                                            onAssignRadio         = { vm.startRadioPicker() },
+                                            onMapBounds           = { r -> mapBounds = r },
+                                            onMapPanelShown       = { openMapPanel(auto = true) },
+                                            onOpenMap             = { openMapPanel(auto = false) },
+                                            onChooseMapApp        = { vm.startMapPicker() }
+                                        )
+                                    } else HomeScreen(
                                         settings            = settings,
                                         weather             = weather,
                                         nowPlaying          = nowPlaying,
@@ -242,6 +356,7 @@ class MainActivity : ComponentActivity() {
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.ANDROID_AUTO -> "CHOOSE ANDROID AUTO APP"
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.PIP          -> "CHOOSE PIP APP"
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.RADIO        -> "CHOOSE RADIO APP"
+                                            com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.MAP          -> "CHOOSE MAP APP"
                                             else -> "CHOOSE CARPLAY APP"
                                         },
                                         accent              = accent,
@@ -254,7 +369,8 @@ class MainActivity : ComponentActivity() {
                                         settings = settings,
                                         accent   = accent,
                                         onUpdate = { block -> vm.updateSettings(block) },
-                                        onReset  = { vm.resetSettings() }
+                                        onReset  = { vm.resetSettings() },
+                                        onChooseMapApp = { vm.startMapPicker() }
                                     )
                                 }
                             }
@@ -294,13 +410,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        launcherResumed = true
         vm.refreshConnectivity()
         vm.refreshMedia()
+        handler.postDelayed({ openMapPanel(auto = true) }, 500)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        launcherResumed = false
     }
 
     override fun onStop() {
         super.onStop()
         vm.stopLocationUpdates()
+        if (embedCheckUntil != 0L && SystemClock.elapsedRealtime() < embedCheckUntil) {
+            onMapEmbedFailed()
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     override fun onStart() {

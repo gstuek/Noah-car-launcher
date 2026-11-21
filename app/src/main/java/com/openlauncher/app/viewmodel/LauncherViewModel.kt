@@ -114,7 +114,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     // ── CarPlay / Android Auto picker ─────────────────────────────────────────
-    enum class AppPickerTarget { CARPLAY, ANDROID_AUTO, PIP, RADIO }
+    enum class AppPickerTarget { CARPLAY, ANDROID_AUTO, PIP, RADIO, MAP }
 
     private val _appPickerTarget = MutableStateFlow<AppPickerTarget?>(null)
     val carPlayPickerActive: StateFlow<Boolean> = MutableStateFlow(false) // kept for compat
@@ -135,6 +135,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _nav.value = NavDestination.APP_LIBRARY
     }
 
+    fun startMapPicker() {
+        _appPickerTarget.value = AppPickerTarget.MAP
+        _nav.value = NavDestination.APP_LIBRARY
+    }
+
+    /** Short status line shown on the map panel (e.g. why it fell back to a tile). */
+    private val _mapStatus = MutableStateFlow("")
+    val mapStatus: StateFlow<String> = _mapStatus
+    fun setMapStatus(text: String) { _mapStatus.value = text }
+
     fun startRadioPicker() {
         _appPickerTarget.value = AppPickerTarget.RADIO
         _nav.value = NavDestination.APP_LIBRARY
@@ -146,6 +156,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             AppPickerTarget.ANDROID_AUTO -> updateSettings { copy(androidAutoPackage = app.packageName) }
             AppPickerTarget.PIP          -> updateSettings { copy(pipAppPackage = app.packageName) }
             AppPickerTarget.RADIO        -> updateSettings { copy(radioPackage = app.packageName) }
+            AppPickerTarget.MAP          -> updateSettings { copy(mapPackage = app.packageName, mapEmbedFailCount = 0) }
             null -> {}
         }
         _appPickerTarget.value = null

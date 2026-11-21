@@ -10,6 +10,18 @@ enum class DayNightMode { DARK, LIGHT, AUTO, SYSTEM }
 enum class SidebarPosition { LEFT, RIGHT, BOTTOM }
 enum class GradientDirection { TOP_TO_BOTTOM, LEFT_TO_RIGHT, DIAGONAL, RADIAL }
 
+/**
+ * How the Map + Media home tries to show the navigation app on the right side.
+ * AUTO     — floating window if the system supports it, otherwise split-screen
+ * FLOATING — freeform window sized to the map panel
+ * SPLIT    — Android split-screen (launch adjacent)
+ * TILE     — never embed; the map panel is a big button that opens maps full screen
+ */
+enum class MapEmbedMode { AUTO, FLOATING, SPLIT, TILE }
+
+/** After this many consecutive failed embed attempts, auto-open stops and the panel acts as a tile. */
+const val MAP_EMBED_MAX_FAILS = 2
+
 enum class DefaultShortcutIcon {
     NONE,
     // Navigation & vehicle
@@ -85,7 +97,7 @@ data class AppSettings(
     val useGradient: Boolean = false,
     val gradientEndColor: Int = Color.Black.toArgb(),
     val wallpaperDim: Float = 0.55f,
-    val sidebarPosition: SidebarPosition = SidebarPosition.LEFT,
+    val sidebarPosition: SidebarPosition = SidebarPosition.BOTTOM,
     val bottomBarShortcutsRight: Boolean = false,
     val showAltimeter: Boolean = false,
     val showSpeedometer: Boolean = false,
@@ -103,8 +115,16 @@ data class AppSettings(
     val vitalsAsBars: Boolean = false,
     val speedometerDigitalOnly: Boolean = false,
     val gradientDirection: GradientDirection = GradientDirection.DIAGONAL,
-    val useCustomBackgroundColor: Boolean = false
+    val useCustomBackgroundColor: Boolean = false,
+    // ── Map + Media home ──────────────────────────────────────────────────
+    val mapMediaHome: Boolean = true,
+    val mapPackage: String = "",              // empty = auto-detect (Google Maps, Waze, …)
+    val mapEmbedMode: MapEmbedMode = MapEmbedMode.AUTO,
+    val mapAutoOpen: Boolean = true,
+    val mapEmbedFailCount: Int = 0
 )
+
+val AppSettings.mapEmbedGaveUp: Boolean get() = mapEmbedFailCount >= MAP_EMBED_MAX_FAILS
 
 fun defaultShortcuts() = listOf(
     ShortcutConfig(label = "Radio", isDefault = true, defaultIcon = DefaultShortcutIcon.RADIO),

@@ -59,6 +59,11 @@ class SettingsRepository(private val context: Context) {
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
         val GRADIENT_DIRECTION    = stringPreferencesKey("gradient_direction")
         val USE_CUSTOM_BG_COLOR   = booleanPreferencesKey("use_custom_bg_color")
+        val MAP_MEDIA_HOME        = booleanPreferencesKey("map_media_home")
+        val MAP_PACKAGE           = stringPreferencesKey("map_package")
+        val MAP_EMBED_MODE        = stringPreferencesKey("map_embed_mode")
+        val MAP_AUTO_OPEN         = booleanPreferencesKey("map_auto_open")
+        val MAP_EMBED_FAIL_COUNT  = intPreferencesKey("map_embed_fail_count")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -134,7 +139,12 @@ class SettingsRepository(private val context: Context) {
                 vitalsAsBars     = prefs[Keys.VITALS_AS_BARS] ?: defaults.vitalsAsBars,
                 speedometerDigitalOnly = prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] ?: defaults.speedometerDigitalOnly,
                 gradientDirection = prefs[Keys.GRADIENT_DIRECTION]?.let { runCatching { GradientDirection.valueOf(it) }.getOrNull() } ?: defaults.gradientDirection,
-                useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor
+                useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor,
+                mapMediaHome     = prefs[Keys.MAP_MEDIA_HOME]   ?: defaults.mapMediaHome,
+                mapPackage       = prefs[Keys.MAP_PACKAGE]      ?: defaults.mapPackage,
+                mapEmbedMode     = prefs[Keys.MAP_EMBED_MODE]?.let { runCatching { MapEmbedMode.valueOf(it) }.getOrNull() } ?: defaults.mapEmbedMode,
+                mapAutoOpen      = prefs[Keys.MAP_AUTO_OPEN]    ?: defaults.mapAutoOpen,
+                mapEmbedFailCount = prefs[Keys.MAP_EMBED_FAIL_COUNT] ?: defaults.mapEmbedFailCount
             )
     }
 
@@ -191,6 +201,11 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] = s.speedometerDigitalOnly
             prefs[Keys.GRADIENT_DIRECTION] = s.gradientDirection.name
             prefs[Keys.USE_CUSTOM_BG_COLOR] = s.useCustomBackgroundColor
+            prefs[Keys.MAP_MEDIA_HOME]     = s.mapMediaHome
+            prefs[Keys.MAP_PACKAGE]        = s.mapPackage
+            prefs[Keys.MAP_EMBED_MODE]     = s.mapEmbedMode.name
+            prefs[Keys.MAP_AUTO_OPEN]      = s.mapAutoOpen
+            prefs[Keys.MAP_EMBED_FAIL_COUNT] = s.mapEmbedFailCount
     }
 
     suspend fun resetToDefaults() {
