@@ -133,6 +133,11 @@ fun HomeScreen(
     onRadioSwitchAm: () -> Unit = {},
     onRadioTune: (band: String, freq: Float) -> Unit = { _, _ -> },
     onAssignRadio: () -> Unit = {},
+    rearDisplays: List<com.openlauncher.app.util.RearDisplayInfo> = emptyList(),
+    isRearScreenOff: Boolean = false,
+    onScreenOff: () -> Unit = {},
+    onRearScreenOffToggle: () -> Unit = {},
+    onUpdateSettings: (AppSettings.() -> AppSettings) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val accent       = Color(settings.accentColor)
@@ -159,6 +164,7 @@ fun HomeScreen(
     val isLandscape      = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     var editMode         by remember { mutableStateOf(false) }
     var widgetLibraryOpen by remember { mutableStateOf(false) }
+    var dimmerDialogOpen  by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
 
@@ -185,8 +191,34 @@ fun HomeScreen(
             AnimatedVisibility(visible = isData, enter = fadeIn(), exit = fadeOut()) {
                 Icon(Icons.Default.SignalCellularAlt, "Data", tint = statusIconColor, modifier = Modifier.size(16.dp))
             }
-            if (isLandscape) {
+            if (settings.showDimmerControlsInHeader) {
                 Spacer(Modifier.width(8.dp))
+                IconButton(
+                    onClick  = { dimmerDialogOpen = true },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector        = Icons.Default.BrightnessMedium,
+                        contentDescription = "Screen dimmer",
+                        tint               = if (settings.dimmerEnabled) accent else controlIconColor,
+                        modifier           = Modifier.size(15.dp)
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
+                IconButton(
+                    onClick  = onScreenOff,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector        = Icons.Default.PowerSettingsNew,
+                        contentDescription = "Screen off",
+                        tint               = controlIconColor,
+                        modifier           = Modifier.size(15.dp)
+                    )
+                }
+            }
+            if (isLandscape) {
+                Spacer(Modifier.width(4.dp))
                 if (editMode) {
                     IconButton(
                         onClick  = { widgetLibraryOpen = true },
@@ -550,6 +582,24 @@ fun HomeScreen(
             onAdd     = { id -> onAddWidget(id) },
             onRemove  = { id -> onRemoveWidget(id) },
             onDismiss = { widgetLibraryOpen = false }
+        )
+    }
+
+    // ── Display & Dimmer quick controls ──────────────────────────────────────
+    if (dimmerDialogOpen) {
+        DisplayDimmerDialog(
+            settings              = settings,
+            rearDisplays          = rearDisplays,
+            isRearScreenOff       = isRearScreenOff,
+            accent                = accent,
+            isDayMode             = isDayMode,
+            onUpdateSettings      = onUpdateSettings,
+            onScreenOff           = {
+                dimmerDialogOpen = false
+                onScreenOff()
+            },
+            onRearScreenOffToggle = onRearScreenOffToggle,
+            onDismiss             = { dimmerDialogOpen = false }
         )
     }
 }
@@ -957,3 +1007,208 @@ private fun WidgetLibraryCard(
         )
     }
 }
+
+// ── Display & Dimmer Dialog ──────────────────────────────────────────────────
+
+@Composable
+private fun DisplayDimmerDialog(
+    settings: AppSettings,
+    rearDisplays: List<com.openlauncher.app.util.RearDisplayInfo>,
+    isRearScreenOff: Boolean,
+    accent: Color,
+    isDayMode: Boolean,
+    onUpdateSettings: (AppSettings.() -> AppSettings) -> Unit,
+    onScreenOff: () -> Unit,
+    onRearScreenOffToggle: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context      = androidx.compose.ui.platform.LocalContext.current
+    val canOverlay   = android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(context)
+    val dialogBg     = if (isDayMode) Color(0xFFEEEEEE) else Color(0xFF0C0C0C)
+    val dialogBorder = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
+    val titleColor   = if (isDayMode) Color(0xFF495057) else Color(0xFF555555)
+    val textColor    = if (isDayMode) Color(0xFF111111) else Color.White
+    val subColor     = if (isDayMode) Color(0xFF555555) else Color(0xFF666666)
+    val dividerColor = if (isDayMode) Color(0xFFDDDDDD) else Color(0xFF1A1A1A)
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(dialogBg)
+                .border(1.dp, dialogBorder, RoundedCornerShape(4.dp))
+                .padding(16.dp)
+                .widthIn(min = 320.dp, max = 440.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier          = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text          = "DISPLAY & DIMMER",
+                    color         = titleColor,
+                    fontSize      = 9.sp,
+                    letterSpacing = 2.sp
+                )
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
+                    Icon(Icons.Default.Close, null, tint = titleColor, modifier = Modifier.size(14.dp))
+                }
+            }
+
+            // Front Dimmer Toggle + Level
+            Row(
+                modifier          = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Front Screen Dimmer", color = textColor, fontSize = 13.sp)
+                    Text(
+                        "${(settings.dimmerLevel * 100).roundToInt()}% darkness",
+                        color    = subColor,
+                        fontSize = 10.sp
+                    )
+                }
+                Switch(
+                    checked         = settings.dimmerEnabled,
+                    onCheckedChange = { onUpdateSettings { copy(dimmerEnabled = it) } },
+                    colors          = SwitchDefaults.colors(
+                        checkedThumbColor   = Color.Black,
+                        checkedTrackColor   = accent
+                    )
+                )
+            }
+
+            Slider(
+                value         = settings.dimmerLevel,
+                onValueChange = { onUpdateSettings { copy(dimmerLevel = it, dimmerEnabled = true) } },
+                valueRange    = 0.05f..0.95f,
+                colors        = SliderDefaults.colors(
+                    thumbColor         = accent,
+                    activeTrackColor   = accent,
+                    inactiveTrackColor = dividerColor
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Screen Off Button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(if (isDayMode) Color(0xFF111111) else Color(0xFF161616))
+                    .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
+                    .clickable(onClick = onScreenOff)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Default.PowerSettingsNew, null, tint = accent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "SCREEN OFF (TAP TO WAKE)",
+                    color         = Color.White,
+                    fontSize      = 10.sp,
+                    letterSpacing = 1.5.sp
+                )
+            }
+
+            HorizontalDivider(color = dividerColor)
+
+            // Rear Seat Display Section
+            val rearStatus = if (rearDisplays.isNotEmpty()) {
+                "Detected: ${rearDisplays.joinToString { it.name }}"
+            } else {
+                "No separate Android display — if mirrored (HDMI/RCA), Front Dimmer dims both"
+            }
+            Text("REAR SEAT SCREEN", color = titleColor, fontSize = 9.sp, letterSpacing = 1.5.sp)
+            if (!canOverlay) {
+                Text(
+                    "Needs 'Draw Over Other Apps' permission in Settings to dim other apps & rear seat displays.",
+                    color      = subColor,
+                    fontSize   = 10.sp,
+                    lineHeight = 13.sp
+                )
+            } else {
+                Text(rearStatus, color = subColor, fontSize = 10.sp, lineHeight = 13.sp)
+
+                Row(
+                    modifier          = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Sync Rear with Front", color = textColor, fontSize = 12.sp)
+                        Text("Mirror front dimmer & screen off", color = subColor, fontSize = 10.sp)
+                    }
+                    Switch(
+                        checked         = settings.syncRearDimmer,
+                        onCheckedChange = { onUpdateSettings { copy(syncRearDimmer = it) } },
+                        colors          = SwitchDefaults.colors(
+                            checkedThumbColor = Color.Black,
+                            checkedTrackColor = accent
+                        )
+                    )
+                }
+
+                if (!settings.syncRearDimmer) {
+                    Row(
+                        modifier          = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Rear Screen Dimmer", color = textColor, fontSize = 12.sp)
+                            Text("${(settings.rearDimmerLevel * 100).roundToInt()}% darkness", color = subColor, fontSize = 10.sp)
+                        }
+                        Switch(
+                            checked         = settings.rearDimmerEnabled,
+                            onCheckedChange = { onUpdateSettings { copy(rearDimmerEnabled = it) } },
+                            colors          = SwitchDefaults.colors(
+                                checkedThumbColor = Color.Black,
+                                checkedTrackColor = accent
+                            )
+                        )
+                    }
+                    Slider(
+                        value         = settings.rearDimmerLevel,
+                        onValueChange = { onUpdateSettings { copy(rearDimmerLevel = it, rearDimmerEnabled = true) } },
+                        valueRange    = 0.05f..0.95f,
+                        colors        = SliderDefaults.colors(
+                            thumbColor         = accent,
+                            activeTrackColor   = accent,
+                            inactiveTrackColor = dividerColor
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (rearDisplays.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (isRearScreenOff) accent.copy(alpha = 0.18f) else Color(0xFF161616))
+                                .border(1.dp, if (isRearScreenOff) accent else dividerColor, RoundedCornerShape(4.dp))
+                                .clickable(onClick = onRearScreenOffToggle)
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                Icons.Default.TvOff, null,
+                                tint     = if (isRearScreenOff) accent else Color(0xFF888888),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (isRearScreenOff) "WAKE REAR SCREEN" else "REAR SCREEN OFF",
+                                color         = if (isRearScreenOff) accent else Color.White,
+                                fontSize      = 10.sp,
+                                letterSpacing = 1.5.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

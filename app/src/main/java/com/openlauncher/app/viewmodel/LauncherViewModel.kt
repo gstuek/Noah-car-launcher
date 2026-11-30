@@ -32,6 +32,8 @@ import com.openlauncher.app.model.WeatherState
 import com.openlauncher.app.service.MediaListenerService
 import com.openlauncher.app.util.LocationCompassManager
 import com.openlauncher.app.util.LocationData
+import com.openlauncher.app.util.RearDisplayInfo
+import com.openlauncher.app.util.ScreenDimmerManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
@@ -39,6 +41,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private val settingsRepo = SettingsRepository(application)
     private val locationMgr  = LocationCompassManager(application)
+    private val dimmerMgr    = ScreenDimmerManager(application)
 
     // ── Settings ──────────────────────────────────────────────────────────────
     private val _settingsLoaded = MutableStateFlow(false)
@@ -643,9 +646,55 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    // ── Screen Off & Dimmer (Front + Rear Seat Display) ───────────────────────
+    val rearDisplays: StateFlow<List<RearDisplayInfo>> = dimmerMgr.rearDisplays
+
+    private val _isScreenOff = MutableStateFlow(false)
+    val isScreenOff: StateFlow<Boolean> = _isScreenOff
+
+    private val _isRearScreenOff = MutableStateFlow(false)
+    val isRearScreenOff: StateFlow<Boolean> = _isRearScreenOff
+
+    private val _frontOverlayActive = MutableStateFlow(false)
+    val frontOverlayActive: StateFlow<Boolean> = _frontOverlayActive
+
+    fun setScreenOff(off: Boolean) {
+        _isScreenOff.value = off
+        refreshDimmerOverlays()
+    }
+
+    fun setRearScreenOff(off: Boolean) {
+        _isRearScreenOff.value = off
+        refreshDimmerOverlays()
+    }
+
+    fun toggleDimmer() {
+        updateSettings { copy(dimmerEnabled = !dimmerEnabled) }
+    }
+
+    fun refreshDimmerOverlays() {
+        dimmerMgr.refreshDisplays()
+        val s = settings.value
+        if (s.syncRearDimmer && _isRearScreenOff.value) {
+            _isRearScreenOff.value = false
+        }
+        val frontOff = _isScreenOff.value
+        val rearOff  = _isRearScreenOff.value
+        // MainActivity handles the touch-to-wake black screen when frontOff is true
+        val frontAlpha = if (!frontOff && s.dimmerEnabled) s.dimmerLevel.coerceIn(0.05f, 0.95f) else 0f
+        val rearAlpha = when {
+            (rearOff && !s.syncRearDimmer) || (s.syncRearDimmer && frontOff) -> 1.0f
+            s.syncRearDimmer && s.dimmerEnabled       -> s.dimmerLevel.coerceIn(0.05f, 0.95f)
+            !s.syncRearDimmer && s.rearDimmerEnabled  -> s.rearDimmerLevel.coerceIn(0.05f, 0.95f)
+            else                                      -> 0f
+        }
+        _frontOverlayActive.value = dimmerMgr.updateOverlays(frontAlpha, rearAlpha)
+    }
+
     override fun onCleared() {
         super.onCleared()
         locationMgr.stop()
+        dimmerMgr.release()
         radioObserver?.let { getApplication<Application>().contentResolver.unregisterContentObserver(it) }
         radioObserver = null
     }
@@ -654,6 +703,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         loadInstalledApps()
         refreshConnectivity()
         if (hasSzchoicewayMcu) startHardwareRadioObserver()
+        // Keep system-wide front & rear dimmer overlays synced with settings
+        viewModelScope.launch {
+            combine(settings, _isScreenOff, _isRearScreenOff) { _, _, _ -> Unit }
+                .collect { refreshDimmerOverlays() }
+        }
         // Fetch weather on first location fix, then every 30 minutes.
         // The minute ticker covers the parked case where no location updates arrive.
         viewModelScope.launch {
