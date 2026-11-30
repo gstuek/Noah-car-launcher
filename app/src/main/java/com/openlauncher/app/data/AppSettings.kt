@@ -103,7 +103,13 @@ data class AppSettings(
     val vitalsAsBars: Boolean = false,
     val speedometerDigitalOnly: Boolean = false,
     val gradientDirection: GradientDirection = GradientDirection.DIAGONAL,
-    val useCustomBackgroundColor: Boolean = false
+    val useCustomBackgroundColor: Boolean = false,
+    val dimmerEnabled: Boolean = false,
+    val dimmerLevel: Float = 0.55f,
+    val rearDimmerEnabled: Boolean = false,
+    val rearDimmerLevel: Float = 0.55f,
+    val syncRearDimmer: Boolean = true,
+    val showDimmerControlsInHeader: Boolean = true
 )
 
 fun defaultShortcuts() = listOf(

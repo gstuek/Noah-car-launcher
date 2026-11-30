@@ -59,6 +59,12 @@ class SettingsRepository(private val context: Context) {
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
         val GRADIENT_DIRECTION    = stringPreferencesKey("gradient_direction")
         val USE_CUSTOM_BG_COLOR   = booleanPreferencesKey("use_custom_bg_color")
+        val DIMMER_ENABLED        = booleanPreferencesKey("dimmer_enabled")
+        val DIMMER_LEVEL          = floatPreferencesKey("dimmer_level")
+        val REAR_DIMMER_ENABLED   = booleanPreferencesKey("rear_dimmer_enabled")
+        val REAR_DIMMER_LEVEL     = floatPreferencesKey("rear_dimmer_level")
+        val SYNC_REAR_DIMMER      = booleanPreferencesKey("sync_rear_dimmer")
+        val SHOW_DIMMER_HEADER    = booleanPreferencesKey("show_dimmer_header")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -134,7 +140,13 @@ class SettingsRepository(private val context: Context) {
                 vitalsAsBars     = prefs[Keys.VITALS_AS_BARS] ?: defaults.vitalsAsBars,
                 speedometerDigitalOnly = prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] ?: defaults.speedometerDigitalOnly,
                 gradientDirection = prefs[Keys.GRADIENT_DIRECTION]?.let { runCatching { GradientDirection.valueOf(it) }.getOrNull() } ?: defaults.gradientDirection,
-                useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor
+                useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor,
+                dimmerEnabled     = prefs[Keys.DIMMER_ENABLED] ?: defaults.dimmerEnabled,
+                dimmerLevel       = (prefs[Keys.DIMMER_LEVEL] ?: defaults.dimmerLevel).coerceIn(0.05f, 0.95f),
+                rearDimmerEnabled = prefs[Keys.REAR_DIMMER_ENABLED] ?: defaults.rearDimmerEnabled,
+                rearDimmerLevel   = (prefs[Keys.REAR_DIMMER_LEVEL] ?: defaults.rearDimmerLevel).coerceIn(0.05f, 0.95f),
+                syncRearDimmer    = prefs[Keys.SYNC_REAR_DIMMER] ?: defaults.syncRearDimmer,
+                showDimmerControlsInHeader = prefs[Keys.SHOW_DIMMER_HEADER] ?: defaults.showDimmerControlsInHeader
             )
     }
 
@@ -191,6 +203,12 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] = s.speedometerDigitalOnly
             prefs[Keys.GRADIENT_DIRECTION] = s.gradientDirection.name
             prefs[Keys.USE_CUSTOM_BG_COLOR] = s.useCustomBackgroundColor
+            prefs[Keys.DIMMER_ENABLED]        = s.dimmerEnabled
+            prefs[Keys.DIMMER_LEVEL]          = s.dimmerLevel
+            prefs[Keys.REAR_DIMMER_ENABLED]   = s.rearDimmerEnabled
+            prefs[Keys.REAR_DIMMER_LEVEL]     = s.rearDimmerLevel
+            prefs[Keys.SYNC_REAR_DIMMER]      = s.syncRearDimmer
+            prefs[Keys.SHOW_DIMMER_HEADER]    = s.showDimmerControlsInHeader
     }
 
     suspend fun resetToDefaults() {

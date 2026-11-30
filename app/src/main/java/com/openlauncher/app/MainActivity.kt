@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -73,10 +74,21 @@ class MainActivity : ComponentActivity() {
             val isData      by vm.isData.collectAsStateWithLifecycle()
             val isDayModeVM by vm.isDayMode.collectAsStateWithLifecycle()
             val hardwareRadio by vm.hardwareRadio.collectAsStateWithLifecycle()
+            val isScreenOff        by vm.isScreenOff.collectAsStateWithLifecycle()
+            val isRearScreenOff    by vm.isRearScreenOff.collectAsStateWithLifecycle()
+            val rearDisplays       by vm.rearDisplays.collectAsStateWithLifecycle()
+            val frontOverlayActive by vm.frontOverlayActive.collectAsStateWithLifecycle()
             val systemIsDark = isSystemInDarkTheme()
             val isDayMode = if (settings.dayNightMode == DayNightMode.SYSTEM) !systemIsDark else isDayModeVM
             val pickerSlot      by vm.shortcutPickerSlot.collectAsStateWithLifecycle()
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
+
+            LaunchedEffect(isScreenOff) {
+                val lp = window.attributes
+                lp.screenBrightness = if (isScreenOff) 0.01f
+                    else android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                window.attributes = lp
+            }
 
             val accent         = Color(settings.accentColor)
             val bg             = if (settings.useCustomBackgroundColor) {
@@ -229,7 +241,12 @@ class MainActivity : ComponentActivity() {
                                         onRadioCycleFm        = { vm.radioCycleFm() },
                                         onRadioSwitchAm       = { vm.radioSwitchAm() },
                                         onRadioTune           = { band, freq -> vm.radioTune(band, freq) },
-                                        onAssignRadio         = { vm.startRadioPicker() }
+                                        onAssignRadio         = { vm.startRadioPicker() },
+                                        rearDisplays          = rearDisplays,
+                                        isRearScreenOff       = isRearScreenOff,
+                                        onScreenOff           = { vm.setScreenOff(true) },
+                                        onRearScreenOffToggle = { vm.setRearScreenOff(!isRearScreenOff) },
+                                        onUpdateSettings      = { block -> vm.updateSettings(block) }
                                     )
 
                                     NavDestination.APP_LIBRARY -> AppLibraryScreen(
@@ -285,6 +302,42 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        // In-app fallback dimmer when Draw Over Other Apps is not granted
+                        if (settings.dimmerEnabled && !frontOverlayActive && !isScreenOff) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = settings.dimmerLevel.coerceIn(0.05f, 0.95f)))
+                            )
+                        }
+
+                        // Screen Off blackout overlay (tap anywhere to wake)
+                        if (isScreenOff) {
+                            var showWakeHint by remember { mutableStateOf(true) }
+                            LaunchedEffect(Unit) {
+                                kotlinx.coroutines.delay(2500L)
+                                showWakeHint = false
+                            }
+                            Box(
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black)
+                                    .clickable(
+                                        indication        = null,
+                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    ) { vm.setScreenOff(false) }
+                            ) {
+                                AnimatedVisibility(visible = showWakeHint, enter = fadeIn(), exit = fadeOut()) {
+                                    androidx.compose.material3.Text(
+                                        text          = "SCREEN OFF — TAP ANYWHERE TO WAKE",
+                                        color         = Color(0xFF444444),
+                                        fontSize      = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                        letterSpacing = androidx.compose.ui.unit.TextUnit(2f, androidx.compose.ui.unit.TextUnitType.Sp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -296,6 +349,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         vm.refreshConnectivity()
         vm.refreshMedia()
+        vm.refreshDimmerOverlays()
     }
 
     override fun onStop() {

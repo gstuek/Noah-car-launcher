@@ -192,7 +192,7 @@ fun SettingsScreen(
             SettingsDivider()
             SettingsButton(
                 label    = "Draw Over Other Apps",
-                sublabel = if (canDrawOverlays) "Granted — PIP overlay enabled" else "Required for PIP floating window",
+                sublabel = if (canDrawOverlays) "Granted — dimmer, rear display & PIP overlays enabled" else "Required for global dimmer, rear display & PIP overlays",
                 icon     = if (canDrawOverlays) Icons.Default.Layers else Icons.Default.LayersClear,
                 accent   = if (canDrawOverlays) accent else Color(0xFF993333),
                 onClick  = {
@@ -590,6 +590,83 @@ fun SettingsScreen(
                     ) {
                         Text("REMOVE WALLPAPER", color = Color(0xFF993333), fontSize = 9.sp, letterSpacing = 1.sp)
                     }
+                }
+            }
+        }
+
+        // ── Display & Dimmer ─────────────────────────────────────────────────
+        SettingsSection("Display & Dimmer") {
+            SettingsRow(
+                label    = "Header Quick Controls",
+                sublabel = "Show Dimmer & Screen Off buttons in top bar",
+                icon     = Icons.Default.PowerSettingsNew
+            ) {
+                Switch(
+                    checked         = settings.showDimmerControlsInHeader,
+                    onCheckedChange = { onUpdate { copy(showDimmerControlsInHeader = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            SettingsDivider()
+
+            SettingsRow(
+                label    = "Front Screen Dimmer",
+                sublabel = if (settings.dimmerEnabled) "${"%.0f".format(settings.dimmerLevel * 100)}% darkness" else "Off",
+                icon     = Icons.Default.BrightnessMedium
+            ) {
+                Switch(
+                    checked         = settings.dimmerEnabled,
+                    onCheckedChange = { onUpdate { copy(dimmerEnabled = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            Column {
+                Slider(
+                    value         = settings.dimmerLevel,
+                    onValueChange = { onUpdate { copy(dimmerLevel = it, dimmerEnabled = true) } },
+                    valueRange    = 0.05f..0.95f,
+                    colors        = sliderColors(accent),
+                    modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                )
+            }
+
+            SettingsDivider()
+
+            SettingsRow(
+                label    = "Sync Rear Seat Screen",
+                sublabel = "Mirror front dimmer & screen off to rear display",
+                icon     = Icons.Default.Tv
+            ) {
+                Switch(
+                    checked         = settings.syncRearDimmer,
+                    onCheckedChange = { onUpdate { copy(syncRearDimmer = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            if (!settings.syncRearDimmer) {
+                SettingsDivider()
+                SettingsRow(
+                    label    = "Rear Seat Dimmer",
+                    sublabel = if (settings.rearDimmerEnabled) "${"%.0f".format(settings.rearDimmerLevel * 100)}% darkness" else "Off",
+                    icon     = Icons.Default.BrightnessLow
+                ) {
+                    Switch(
+                        checked         = settings.rearDimmerEnabled,
+                        onCheckedChange = { onUpdate { copy(rearDimmerEnabled = it) } },
+                        colors          = switchColors(accent)
+                    )
+                }
+                Column {
+                    Slider(
+                        value         = settings.rearDimmerLevel,
+                        onValueChange = { onUpdate { copy(rearDimmerLevel = it, rearDimmerEnabled = true) } },
+                        valueRange    = 0.05f..0.95f,
+                        colors        = sliderColors(accent),
+                        modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    )
                 }
             }
         }
