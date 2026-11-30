@@ -675,12 +675,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun refreshDimmerOverlays() {
         dimmerMgr.refreshDisplays()
         val s = settings.value
+        if (s.syncRearDimmer && _isRearScreenOff.value) {
+            _isRearScreenOff.value = false
+        }
         val frontOff = _isScreenOff.value
         val rearOff  = _isRearScreenOff.value
         // MainActivity handles the touch-to-wake black screen when frontOff is true
         val frontAlpha = if (!frontOff && s.dimmerEnabled) s.dimmerLevel.coerceIn(0.05f, 0.95f) else 0f
         val rearAlpha = when {
-            rearOff || (s.syncRearDimmer && frontOff) -> 1.0f
+            (rearOff && !s.syncRearDimmer) || (s.syncRearDimmer && frontOff) -> 1.0f
             s.syncRearDimmer && s.dimmerEnabled       -> s.dimmerLevel.coerceIn(0.05f, 0.95f)
             !s.syncRearDimmer && s.rearDimmerEnabled  -> s.rearDimmerLevel.coerceIn(0.05f, 0.95f)
             else                                      -> 0f

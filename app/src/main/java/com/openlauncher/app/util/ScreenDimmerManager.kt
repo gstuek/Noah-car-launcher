@@ -81,9 +81,10 @@ class ScreenDimmerManager(private val context: Context) {
         _rearDisplays.value = displays
             .filter { it.displayId != Display.DEFAULT_DISPLAY }
             .map { d ->
+                val nm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) d.name else null
                 RearDisplayInfo(
                     displayId = d.displayId,
-                    name = d.name.takeIf { !it.isNullOrBlank() } ?: "Display ${d.displayId}"
+                    name = nm?.takeIf { it.isNotBlank() } ?: "Display ${d.displayId}"
                 )
             }
     }

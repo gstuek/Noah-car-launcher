@@ -268,10 +268,11 @@ class MainActivity : ComponentActivity() {
                                     )
 
                                     NavDestination.SETTINGS -> SettingsScreen(
-                                        settings = settings,
-                                        accent   = accent,
-                                        onUpdate = { block -> vm.updateSettings(block) },
-                                        onReset  = { vm.resetSettings() }
+                                        settings    = settings,
+                                        accent      = accent,
+                                        onUpdate    = { block -> vm.updateSettings(block) },
+                                        onReset     = { vm.resetSettings() },
+                                        onScreenOff = { vm.setScreenOff(true) }
                                     )
                                 }
                             }

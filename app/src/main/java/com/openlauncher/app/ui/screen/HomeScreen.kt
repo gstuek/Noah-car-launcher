@@ -1123,90 +1123,90 @@ private fun DisplayDimmerDialog(
                 "No separate Android display — if mirrored (HDMI/RCA), Front Dimmer dims both"
             }
             Text("REAR SEAT SCREEN", color = titleColor, fontSize = 9.sp, letterSpacing = 1.5.sp)
-            Text(rearStatus, color = subColor, fontSize = 10.sp, lineHeight = 13.sp)
-
-            Row(
-                modifier          = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Sync Rear with Front", color = textColor, fontSize = 12.sp)
-                    Text("Mirror front dimmer & screen off", color = subColor, fontSize = 10.sp)
-                }
-                Switch(
-                    checked         = settings.syncRearDimmer,
-                    onCheckedChange = { onUpdateSettings { copy(syncRearDimmer = it) } },
-                    colors          = SwitchDefaults.colors(
-                        checkedThumbColor = Color.Black,
-                        checkedTrackColor = accent
-                    )
+            if (!canOverlay) {
+                Text(
+                    "Needs 'Draw Over Other Apps' permission in Settings to dim other apps & rear seat displays.",
+                    color      = subColor,
+                    fontSize   = 10.sp,
+                    lineHeight = 13.sp
                 )
-            }
+            } else {
+                Text(rearStatus, color = subColor, fontSize = 10.sp, lineHeight = 13.sp)
 
-            if (!settings.syncRearDimmer) {
                 Row(
                     modifier          = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Rear Screen Dimmer", color = textColor, fontSize = 12.sp)
-                        Text("${(settings.rearDimmerLevel * 100).roundToInt()}% darkness", color = subColor, fontSize = 10.sp)
+                        Text("Sync Rear with Front", color = textColor, fontSize = 12.sp)
+                        Text("Mirror front dimmer & screen off", color = subColor, fontSize = 10.sp)
                     }
                     Switch(
-                        checked         = settings.rearDimmerEnabled,
-                        onCheckedChange = { onUpdateSettings { copy(rearDimmerEnabled = it) } },
+                        checked         = settings.syncRearDimmer,
+                        onCheckedChange = { onUpdateSettings { copy(syncRearDimmer = it) } },
                         colors          = SwitchDefaults.colors(
                             checkedThumbColor = Color.Black,
                             checkedTrackColor = accent
                         )
                     )
                 }
-                Slider(
-                    value         = settings.rearDimmerLevel,
-                    onValueChange = { onUpdateSettings { copy(rearDimmerLevel = it, rearDimmerEnabled = true) } },
-                    valueRange    = 0.05f..0.95f,
-                    colors        = SliderDefaults.colors(
-                        thumbColor         = accent,
-                        activeTrackColor   = accent,
-                        inactiveTrackColor = dividerColor
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (rearDisplays.isNotEmpty()) {
+
+                if (!settings.syncRearDimmer) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(if (isRearScreenOff) accent.copy(alpha = 0.18f) else Color(0xFF161616))
-                            .border(1.dp, if (isRearScreenOff) accent else dividerColor, RoundedCornerShape(4.dp))
-                            .clickable(onClick = onRearScreenOffToggle)
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                        modifier          = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Default.TvOff, null,
-                            tint     = if (isRearScreenOff) accent else Color(0xFF888888),
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (isRearScreenOff) "WAKE REAR SCREEN" else "REAR SCREEN OFF",
-                            color         = if (isRearScreenOff) accent else Color.White,
-                            fontSize      = 10.sp,
-                            letterSpacing = 1.5.sp
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Rear Screen Dimmer", color = textColor, fontSize = 12.sp)
+                            Text("${(settings.rearDimmerLevel * 100).roundToInt()}% darkness", color = subColor, fontSize = 10.sp)
+                        }
+                        Switch(
+                            checked         = settings.rearDimmerEnabled,
+                            onCheckedChange = { onUpdateSettings { copy(rearDimmerEnabled = it) } },
+                            colors          = SwitchDefaults.colors(
+                                checkedThumbColor = Color.Black,
+                                checkedTrackColor = accent
+                            )
                         )
                     }
+                    Slider(
+                        value         = settings.rearDimmerLevel,
+                        onValueChange = { onUpdateSettings { copy(rearDimmerLevel = it, rearDimmerEnabled = true) } },
+                        valueRange    = 0.05f..0.95f,
+                        colors        = SliderDefaults.colors(
+                            thumbColor         = accent,
+                            activeTrackColor   = accent,
+                            inactiveTrackColor = dividerColor
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (rearDisplays.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (isRearScreenOff) accent.copy(alpha = 0.18f) else Color(0xFF161616))
+                                .border(1.dp, if (isRearScreenOff) accent else dividerColor, RoundedCornerShape(4.dp))
+                                .clickable(onClick = onRearScreenOffToggle)
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                Icons.Default.TvOff, null,
+                                tint     = if (isRearScreenOff) accent else Color(0xFF888888),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (isRearScreenOff) "WAKE REAR SCREEN" else "REAR SCREEN OFF",
+                                color         = if (isRearScreenOff) accent else Color.White,
+                                fontSize      = 10.sp,
+                                letterSpacing = 1.5.sp
+                            )
+                        }
+                    }
                 }
-            }
-
-            if (!canOverlay) {
-                Text(
-                    "Tip: Enable 'Draw Over Other Apps' in Settings to dim other apps & rear displays.",
-                    color      = subColor,
-                    fontSize   = 9.sp,
-                    lineHeight = 12.sp
-                )
             }
         }
     }

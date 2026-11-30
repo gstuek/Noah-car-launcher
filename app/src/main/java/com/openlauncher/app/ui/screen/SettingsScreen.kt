@@ -47,6 +47,7 @@ fun SettingsScreen(
     accent: Color,
     onUpdate: (AppSettings.() -> AppSettings) -> Unit,
     onReset: () -> Unit,
+    onScreenOff: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -607,6 +608,16 @@ fun SettingsScreen(
                     colors          = switchColors(accent)
                 )
             }
+
+            SettingsDivider()
+
+            SettingsButton(
+                label    = "Turn Screen Off",
+                sublabel = "Blackout screen (tap anywhere to wake)",
+                icon     = Icons.Default.PowerSettingsNew,
+                accent   = accent,
+                onClick  = onScreenOff
+            )
 
             SettingsDivider()
 
